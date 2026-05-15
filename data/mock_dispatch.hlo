@@ -1,0 +1,18 @@
+ENTRY aegis_dispatch (a: s8[128,128]{1,0:S(HBM_Z0)},
+                      w: s8[128,128]{1,0:S(HBM_W)}) -> (s32[128,128], token[]) {
+  %a       = s8[128,128] parameter(0), memory_space="hbm_z0"
+  %w       = s8[128,128] parameter(1), memory_space="hbm_w"
+  %dot     = s32[128,128] dot(%a, %w),
+             lhs_contracting_dims={1}, rhs_contracting_dims={0}
+  %t0      = token[] after-all()
+  %zero    = s32[128,128] custom-call(),
+             custom_call_target="aegis_volatile_zero",
+             has_side_effect=true,
+             metadata={op_type="VolatileLoad"}
+  %scrub   = s32[128,128] custom-call(%zero, %zero, %t0),
+             custom_call_target="aegis_flush_and_clear",
+             has_side_effect=true
+  %t1      = token[] after-all(%scrub)
+  %xfer    = (s32[128,128], token[]) send(%dot, %t1), channel_id=1
+  ROOT %out = (s32[128,128], token[]) get-tuple-element(%xfer), index={0,1}
+}
