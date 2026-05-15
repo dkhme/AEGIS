@@ -3,9 +3,24 @@ import logging
 
 class HLOStructuralValidator:
     """
-    Implements the structural validator defined in Specification 5.1 of the paper.
-    Parses a compiled XLA HLO module and asserts 4 security invariants to guarantee 
-    compiler-mediated spatial and workload separation.
+    Implements the structural validator defined in Definition 5.1 of the paper
+    (Section 6.3 / Implementation: HLO Structural Validation).
+
+    Parses a compiled XLA HLO module prior to dispatch and asserts 5 invariants
+    that guarantee compiler-mediated spatial and workload separation:
+
+      1. Disjoint addressing       – addr(v_i) ∩ addr(v_j) = ∅  for i ≠ j
+      2. No cross-block fusion     – no fused instruction spans distinct memory zones
+      3. No alias liveness extension – liveness of a tenant zone never leaks
+                                      into an instruction executing under a distinct zone
+      4. Workload-zone separation  – no fusion mixes 3-limb and 4-limb precision nodes
+      5. Strict reduction ordering – VPU Montgomery reductions are never scheduled
+                                     within the pointwise summation loop bounds
+
+    Any assertion failure triggers a dispatch abort (raises AssertionError) and
+    the violating subgraph should be emitted for triage.  The validator imposes a
+    ~4.5 ms compilation overhead per HLO module, amortised across the JIT trace
+    lifetime, yielding zero per-dispatch runtime latency.
     """
     def __init__(self):
         logging.basicConfig(level=logging.INFO)
@@ -13,17 +28,19 @@ class HLOStructuralValidator:
 
     def validate_module(self, hlo_text: str) -> bool:
         """
-        Runs the 4 invariants against the provided HLO text dump.
-        Returns True if safe, raises AssertionError if a violation is found.
+        Runs all 5 invariants of Definition 5.1 against the provided HLO text dump.
+        Returns True if all invariants pass; raises AssertionError on the first
+        violation (dispatch must be aborted and the subgraph emitted for triage).
         """
-        self.logger.info("Starting HLO Structural Validation...")
-        
+        self.logger.info("Starting HLO Structural Validation (5 invariants)...")
+
         self._invariant_1_disjoint_addressing(hlo_text)
         self._invariant_2_no_cross_fusion(hlo_text)
         self._invariant_3_no_liveness_extension(hlo_text)
         self._invariant_4_workload_zone_separation(hlo_text)
-        
-        self.logger.info("All HLO structural invariants PASSED.")
+        self._invariant_5_strict_reduction_ordering(hlo_text)
+
+        self.logger.info("All 5 HLO structural invariants PASSED.")
         return True
 
     def _invariant_1_disjoint_addressing(self, hlo_text: str):

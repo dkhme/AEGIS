@@ -1,0 +1,20 @@
+# AEGIS Artifact – Python dependencies
+#
+# CPU / simulation mode (no accelerator required):
+#   pip install -r requirements.txt
+#
+# TPU deployment (on a Google Cloud TPU VM):
+#   pip install "jax[tpu]" -f https://storage.googleapis.com/jax-releases/libtpu_releases.html
+#   pip install numpy scipy
+#
+# GPU deployment (CUDA 12, e.g. A100):
+#   pip install -U "jax[cuda12]"
+#   pip install numpy scipy
+
+# Core numerical stack
+numpy>=1.24
+scipy>=1.10
+
+# JAX – CPU wheel installed by default; see above for hardware-specific variants
+jax>=0.4.1
+jaxlib>=0.4.1

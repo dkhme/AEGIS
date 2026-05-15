@@ -4,7 +4,7 @@ import jax.numpy as jnp
 import argparse
 
 from src.gpu_math import native_int32_dot
-from src.weaver_hardware import HardwareBlockDiagonalWeaver
+from src.weaver_hardware import HardwareBucketedBatchGEMMScheduler
 from src.isolation_hardware import apply_temporal_barrier
 
 def run_gpu_workload(iterations=1000):
@@ -25,9 +25,9 @@ def run_gpu_workload(iterations=1000):
     polynomials = [jax.random.randint(key, (poly_degree,), 0, 2**30, dtype=jnp.int32) 
                    for _ in range(n_tenants)]
                    
-    # Initialize Weaver
-    weaver = HardwareBlockDiagonalWeaver(tile_size=tile_size)
-    A_batch = weaver.weave(polynomials)
+    # Initialize Scheduler (same Bucketed Batch-GEMM structure; GPU executes natively in int32)
+    scheduler = HardwareBucketedBatchGEMMScheduler(tile_size=tile_size)
+    A_batch = scheduler.schedule(polynomials)
     
     # Mock Twiddle Factor Matrix (Block Diagonal, 32-bit)
     W_batch = jax.random.randint(key, (tile_size, tile_size), 0, 2**30, dtype=jnp.int32)
@@ -67,7 +67,7 @@ def run_gpu_workload(iterations=1000):
     print("Expect this GPU throughput to drastically exceed the TPU due to the lack of the 16x Limb Tax.")
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run AegisNTT GPU Deployment")
+    parser = argparse.ArgumentParser(description="Run Aegis GPU Deployment")
     parser.add_argument("--iterations", type=int, default=1000, help="Number of dispatches to run")
     args = parser.parse_args()
     

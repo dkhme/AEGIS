@@ -32,17 +32,22 @@ class BucketedBatchGEMMScheduler:
             return jnp.pad(p, (0, pad_width), mode='constant')
         return p
 
-    def schedule(self, polynomials, workload_class="16-limb"):
+    def schedule(self, polynomials, workload_class="4-limb"):
         """
         Schedules a list of polynomials of a uniform workload class into a stacked 2D matrix.
         
         Args:
-            polynomials: A list of 1D numpy/jax arrays representing tenant polynomials.
-            workload_class: String identifier for the precision class to maintain type homogeneity.
-            
+            polynomials:    A list of 1D numpy/jax arrays representing tenant polynomials.
+            workload_class: Precision class identifier used to enforce workload-zone
+                            homogeneity, matching the mhlo `precision_zone` annotation
+                            emitted by the XLA frontend.  Valid values:
+                              "4-limb"  – BN254 (4 u8 limbs per 32-bit ERNS residue,
+                                          producing 16 cross-products per pointwise mul)
+                              "3-limb"  – Dilithium (3 u8 limbs for 23-bit prime Q)
+
         Returns:
-            A_stack: Dense 2D matrix of size N x d_max.
-            d_max: The bucket dimension used.
+            A_stack: Dense 2D matrix of size padded_N x d_max.
+            d_max:   The bucket dimension (next power of two ≥ max polynomial length).
         """
         if not polynomials:
             return jnp.zeros((0, 0)), 0

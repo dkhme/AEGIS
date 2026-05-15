@@ -1,6 +1,6 @@
-# AEGIS-NTT Hardware Deployment Repository
+# AEGIS Hardware Deployment Repository
 
-This repository contains the physical deployment code for running the AegisNTT scheduler directly on Google Cloud TPU and NVIDIA GPU hardware. 
+This repository contains the physical deployment code for running the Aegis scheduler directly on Google Cloud TPU and NVIDIA GPU hardware. 
 
 While the `public_repo` (Evaluation Methodology Artifact) uses high-level algebraic abstraction to prove mathematical isolation and calculate side-channel capacities, **this repository bridges the gap to silicon**. It explicitly handles the contrasting architectural constraints of AI accelerators: the strict 8-bit limitations of TPU Matrix Multiply Units (MXU) versus the native 32-bit capabilities of NVIDIA GPU Streaming Multiprocessors (SMs).
 
@@ -57,5 +57,5 @@ python3 main_gpu_workload.py --iterations=5000
 ## Architectural Notes (Why these two scripts differ)
 
 1. **The TPU Limb Tax (`src/erns_math.py`)**: The TPU MXU does not support `int32 * int32` matrix multiplication. Sending `int32` to the `jnp.dot` function forces XLA to route the math to the Vector Processing Unit (VPU), destroying throughput. To run on the MXU, we explicitly decompose the 32-bit integers into four 8-bit limbs (`jnp.int8`), compute 16 separate cross-products, and accumulate them into the MXU's native `int32` registers.
-2. **Native GPU Math (`src/gpu_math.py`)**: Modern NVIDIA GPUs feature robust 32-bit integer ALUs within their CUDA cores. The GPU implementation requires zero limb decomposition, computing the block-diagonal tensor geometry natively. This architectural advantage is exactly what drives the GPU's ~12x cost-efficiency dominance documented in the paper's Evaluation section.
+2. **Native GPU Math (`src/gpu_math.py`)**: Modern NVIDIA GPUs feature robust 32-bit integer ALUs within their CUDA cores. The GPU implementation requires zero limb decomposition. This architectural advantage — combined with the GPU's ability to run the optimal O(d log d) NTT rather than AEGIS's O(d²) matrix-form NTT — is what drives the massive cost-efficiency deficit documented in the paper's Evaluation section (Section 7.1): **~1,970× for Dilithium** (A100/ICICLE vs. TPU v4-8) and **~15,300× for BN254** (A100/SPPARK vs. TPU v4-8).
 3. **Temporal Flushing (`src/isolation_hardware.py`)**: Both pipelines utilize `jax.lax.optimization_barrier` to synthesize a 0x0 accumulator scrub, strictly preventing the XLA dead-code eliminator from eliding the flush instruction and establishing an operational residue bound.

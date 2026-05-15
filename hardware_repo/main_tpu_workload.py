@@ -67,7 +67,7 @@ def run_tpu_workload(iterations=1000):
     print("-------------------------")
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run AegisNTT Hardware Deployment")
+    parser = argparse.ArgumentParser(description="Run Aegis Hardware Deployment")
     parser.add_argument("--iterations", type=int, default=1000, help="Number of dispatches to run")
     args = parser.parse_args()
     
