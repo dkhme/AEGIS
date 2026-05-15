@@ -1,7 +1,11 @@
-# AEGIS-NTT Public Artifact & Evaluation Framework
+# AEGIS Public Artifact & Evaluation Framework
 
 This repository contains the public reproducibility artifact and evaluation methodology framework for the paper:
-**\codename: Maximizing Utilization of Cloud Tensor Processing Units for Multi-Tenant Cryptographic Workloads via Rectangular Scheduling**
+**Aegis: Maximizing Utilization of Cloud Tensor Processing Units for Multi-Tenant Cryptographic Workloads via Rectangular Scheduling**
+
+## Paper Overview
+
+This paper probes the absolute architectural limits of TPU accelerators for cryptographic operations by presenting **Aegis**, a trusted-environment scheduler that maximizes TPU utilization by mapping low-degree polynomials to matrix-form Number Theoretic Transforms (NTTs). While Aegis demonstrates >92% geometric hardware saturation and excellent compiler-enforced memory isolation, empirical comparison establishes a massive architectural deficit. The necessity of employing an $\mathcal{O}(d^2)$ matrix-form NTT to saturate the rigid systolic array, combined with the lack of native wide-integer ALUs, imposes an insurmountable performance ceiling. For BN254 workloads, the TPU suffers a $\sim$$15{,}300\times$ cost-efficiency deficit against A100 GPUs, proving that the dense NTT mapping remains architecturally uncompetitive for high-throughput cryptographic scaling.
 
 ## Repository Structure
 
