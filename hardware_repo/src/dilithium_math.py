@@ -40,14 +40,14 @@ def decompose_to_3_limbs_s8(x_int32):
     return l0, l1, l2
 
 @jax.jit
-def mxu_3limb_dot(A_int32, B_int32):
+def tensorcore_3limb_dot(A_int32, B_int32):
     """
-    Executes a matrix multiplication using 3-limb u8 × s8 decomposition on the TPU MXU.
+    Executes a matrix multiplication using 3-limb u8 × s8 decomposition on the TPU TensorCore.
 
     Dilithium (Q = 8,380,417) requires 23 bits of precision, which exceeds the 7-bit
     mantissa of bfloat16.  AEGIS therefore maps Dilithium to the int8 pipeline via the
     3-limb u8 × s8 cross-product scheme (Section 6.2): each scalar multiply generates
-    3 × 3 = 9 cross-products, accumulated natively into 32-bit MXU s32 registers.
+    3 × 3 = 9 cross-products, accumulated natively into 32-bit TensorCore s32 registers.
 
     Across a degree-d polynomial (d = 256 at evaluation), the maximum accumulator sum
     per output coefficient is 3 × d × (127 × 255) ≈ 2.48 × 10^7, which remains strictly

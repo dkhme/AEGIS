@@ -3,7 +3,7 @@ import jax
 import jax.numpy as jnp
 import argparse
 
-from src.erns_math import mxu_multilimb_dot
+from src.erns_math import tensorcore_multilimb_dot
 from src.weaver_hardware import HardwareBucketedBatchGEMMScheduler
 from src.isolation_hardware import apply_temporal_barrier
 
@@ -36,8 +36,8 @@ def run_tpu_workload(iterations=1000):
     # JIT Compile the full hardware pipeline
     @jax.jit
     def single_dispatch_step(A, W):
-        # 1. 16-way multi-limb MXU cross-product (batched dense 2D matmul)
-        result = mxu_multilimb_dot(A, W)
+        # 1. 16-way multi-limb TensorCore cross-product (batched dense 2D matmul)
+        result = tensorcore_multilimb_dot(A, W)
         # 2. Hardware-enforced temporal flush barrier
         safe_result = apply_temporal_barrier(result)
         return safe_result
@@ -46,7 +46,7 @@ def run_tpu_workload(iterations=1000):
     A_device = jax.device_put(A_stack)
     W_device = jax.device_put(W_matrix)
     
-    print("Compiling XLA graph and warming up MXU...")
+    print("Compiling XLA graph and warming up TensorCore...")
     # Warmup and block to ensure compilation is complete
     _ = single_dispatch_step(A_device, W_device).block_until_ready()
     

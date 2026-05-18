@@ -61,7 +61,7 @@ class BucketedBatchGEMMScheduler:
         self.logger.info(f"Scheduling {N} {workload_class} polynomials into bucket d_max={d_max}.")
         
         # Initialize the stacked operand tensor A_stack of size N x d_max
-        # In actual implementation, we pad N to a multiple of tile size for MXU saturation
+        # In actual implementation, we pad N to a multiple of tile size for TensorCore saturation
         padded_N = math.ceil(N / self.hardware_tile_size) * self.hardware_tile_size
         A_stack = jnp.zeros((padded_N, d_max), dtype=jnp.float32)
         

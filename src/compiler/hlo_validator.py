@@ -18,7 +18,7 @@ class HLOStructuralValidator:
                                      within the pointwise summation loop bounds
 
     Any assertion failure triggers a dispatch abort (raises AssertionError) and
-    the violating subgraph should be emitted for triage.  The validator imposes a
+    the violating subgraph (unsafe fusions caused by the honest-but-buggy XLA optimizer) should be emitted for triage.  The validator imposes a
     ~4.5 ms compilation overhead per HLO module, amortised across the JIT trace
     lifetime, yielding zero per-dispatch runtime latency.
     """

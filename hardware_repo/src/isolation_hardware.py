@@ -19,7 +19,7 @@ def apply_temporal_barrier(dispatch_result):
     dispatch_result = lax.optimization_barrier(dispatch_result)
     
     # 2. Synthesize the accumulator clear sequence (0 x 0)
-    # Using int8 inputs to target the MXU explicitly
+    # Using int8 inputs to target the TensorCore explicitly
     zero_a = jnp.zeros_like(dispatch_result, dtype=jnp.int8)
     zero_w = jnp.zeros_like(dispatch_result, dtype=jnp.int8)
     
