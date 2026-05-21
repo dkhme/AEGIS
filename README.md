@@ -7,18 +7,11 @@ Multi-Tenant Cryptographic Workloads via Rectangular Scheduling**
 
 ## Paper Overview
 
-AEGIS serves as a functional-isolation measurement vehicle designed to empirically probe the absolute architectural limits of TPU accelerators for cryptographic operations. It maximizes TPU utilization for
-multi-tenant cryptographic workloads by mapping low-degree polynomial
-evaluations to matrix-form Number Theoretic Transforms (NTTs) via a
-**Bucketed Batch-GEMM Scheduler** and a **Workload Segregation Engine**.
+AEGIS serves as a functional-isolation measurement vehicle designed to empirically probe the absolute architectural limits of TPU accelerators for cryptographic operations. It maps low-degree polynomial evaluations to matrix-form Number Theoretic Transforms (NTTs) via a **Rectangular Scheduler** and a **Compiler-Enforced Workload Separation** subsystem.
 
-By stacking N tenant polynomials into a dense N × d\_max matrix, AEGIS
-converts chronically under-utilized sequential dispatches into a single
-O(N d²) batched matrix multiplication that saturates the systolic array
-(>92% TensorCore utilization) while enforcing strict compiler-mediated spatial
-isolation between tenants.
+By stacking N tenant polynomials into a dense N × d\_max matrix, AEGIS converts chronically under-utilized sequential dispatches into a single batched matrix multiplication that maximizes spatial occupancy within the systolic array, while enforcing strict compiler-mediated spatial isolation between tenants.
 
-**Key negative measurement result** (Section 7): AEGIS successfully isolates tenants and saturates the hardware, but proves that the underlying architectural mismatch is fundamental and structural. The mandatory O(d²) matrix-form NTT mapping is asymptotically uncompetitive against the O(d log d) GPU NTT, yielding an insurmountable **~11,300× cost-efficiency deficit** for BN254 against an A100 GPU running SPPARK/ICICLE. This conclusively demonstrates that while TPUs offer robust compiler-enforced isolation, they are architecturally uncompetitive for high-throughput cryptographic scaling.
+**Key measurement result** (Section 7): AEGIS successfully isolates tenants and geometrically packs the hardware, but proves that the underlying architectural mismatch is fundamental and structural. The mandatory 4-limb decomposition and eager Montgomery reduction forced by strict row-isolated multi-tenancy yield an insurmountable **[5,550×, 6,900×] cost-efficiency deficit** for BN254 against an A100 GPU running cuZK. This conclusively demonstrates that while TPUs offer robust compiler-enforced isolation, they are architecturally uncompetitive for finite-field cryptography.
 
 ---
 
@@ -34,72 +27,70 @@ public_repo/
 ├── .gitignore
 │
 ├── src/
-│   ├── scheduler.py                 # Algorithm 1: Bucketed Batch-GEMM Scheduler
-│   ├── isolation.py                 # Workload Segregation Engine scaffolding + HLO fragment
-│   ├── co_scheduler.py              # Two-Tier Co-Scheduler (Section 4.2, RQ4)
+│   ├── scheduler.py                 # Rectangular Scheduler
+│   ├── isolation.py                 # Workload Segregation Engine scaffolding
+│   ├── co_scheduler.py              # Slice-Level Co-Scheduler (Section 4.2)
 │   │
 │   ├── compiler/
-│   │   └── hlo_validator.py         # HLO Structural Validator (Definition 5.1, Section 6.3)
+│   │   └── hlo_validator.py         # HLO Structural Validator (Invariant 1-5, Section 6.3)
 │   │
 │   └── benchmarks/
 │       ├── throughput_bench.py      # RQ1: headline throughput methodology (Section 7.1)
 │       ├── crossover_bench.py       # RQ2: empirical crossover sweep (Section 7.2, Figure 3)
-│       └── e2e_pipeline.py          # RQ5: end-to-end CDN edge pipeline (Section 7.5)
+│       └── e2e_pipeline.py          # RQ4: heterogeneous edge pipeline
 │
 ├── tests/
-│   └── test_aegis.py                # Lemma 5.1 unit tests + validator scaffolding
+│   ├── test_aegis.py                # Accumulator exactness & isolation tests
+│   └── integration/
+│       └── test_integration.py      # End-to-end integration suite
 │
 ├── data/
 │   └── mock_dispatch.hlo            # Example compiled HLO module for validator demo
 │
-└── hardware_repo/                   # Physical hardware deployment (TPU v4/v5e, A100)
+└── hardware_repo/                   # Physical hardware deployment (TPU v4/v5p, A100)
     ├── README.md
-    ├── main_tpu_workload.py         # TPU v4/v5e deployment script
+    ├── main_tpu_workload.py         # TPU deployment script
     ├── main_gpu_workload.py         # A100 GPU deployment script
     └── src/
         ├── erns_math.py             # BN254: 4-limb u8×s8 TensorCore decomposition (Section 6.2)
         ├── dilithium_math.py        # Dilithium: 3-limb u8×s8 decomposition (Section 6.2)
         ├── gpu_math.py              # GPU native int32 dot (no limb tax)
         ├── weaver_hardware.py       # Hardware-deployable scheduler
-        └── isolation_hardware.py   # JAX lax.optimization_barrier flush kernel
+        └── isolation_hardware.py    # Optimization barrier flush kernel
 ```
 
 ---
 
 ## Mapping to Paper Claims
 
-### Section 4.1–4.2 — Bucketed Batch-GEMM Scheduler & Co-Scheduler
+### Section 4.1–4.2 — Rectangular Scheduler & Co-Scheduler
 
 | File | Claim |
 |------|-------|
-| `src/scheduler.py` | **Algorithm 1**: groups N polynomials into degree buckets, pads to d\_max, stacks into a dense N × d\_max tensor. Bypasses O(N³) block-diagonal inflation. |
-| `src/co_scheduler.py` | **Two-Tier Co-Scheduler**: maps Dilithium (3-limb) and BN254 (4-limb) batches to independent TensorCore cores of a TPU pod slice for concurrent execution. |
+| `src/scheduler.py` | **Rectangular Scheduler**: groups N polynomials into degree buckets, pads to d\_max, stacks into a dense N × d\_max tensor. Bypasses structural zero waste. |
+| `src/co_scheduler.py` | **Slice-Level Co-Scheduler**: maps Dilithium (3-limb) and BN254 (4-limb) batches to independent TensorCore cores of a TPU pod slice for concurrent execution. |
 
-### Section 5.1 — Correctness (Lemma 5.1 & Theorem 5.2)
+### Section 5.1 — Correctness Bounds
 
 | File | Claim |
 |------|-------|
-| `tests/test_aegis.py` | **Lemma 5.1** (Linear-Algebraic Row Isolation): asserts output row i = v\_i · W, strictly independent of v\_j for j ≠ i. |
-| `hardware_repo/src/erns_math.py` | **Theorem 5.2** (Accumulator Exactness): 4-limb u8×s8 decomposition generating 16 cross-products per pointwise mul, accumulated into s32 TensorCore registers without overflow (d\_max ≤ 16,576 for BN254). |
-| `hardware_repo/src/dilithium_math.py` | 3-limb u8×s8 decomposition for Dilithium (23-bit Q), 9 cross-products per mul, d\_max ≤ 22,102. |
+| `tests/test_aegis.py` | **Property 1** (Accumulator Exactness): 4-limb u8×s8 decomposition generating 16 cross-products per pointwise mul, bounded by FP32 mantissa limits (d\_max = 128 for BN254). |
+| `hardware_repo/src/erns_math.py` | BN254: 4-limb decomposition generating 16 cross-products per pointwise multiplication. |
+| `hardware_repo/src/dilithium_math.py` | Dilithium: 3-limb u8×s8 decomposition (23-bit Q), yielding d\_max = 171. |
 
 ### Section 6 — Implementation
 
 | File | Claim |
 |------|-------|
-| `src/isolation.py` | Workload Segregation Engine scaffolding; includes the verbatim HLO fragment demonstrating `aegis_flush_and_clear` and `memory_space` annotations. |
-| `src/compiler/hlo_validator.py` | **HLO Structural Validator** (Definition 5.1): asserts all 5 invariants (disjoint addressing, no cross-block fusion, no alias liveness extension, workload-zone separation, strict reduction ordering). Imposes ~4.5 ms overhead per module; zero per-dispatch latency. |
-| `data/mock_dispatch.hlo` | Example compiled HLO module exercising the validator. |
+| `src/compiler/hlo_validator.py` | **HLO Structural Validator** (Invariant 1-5): asserts all 5 invariants (disjoint addressing, no cross-block fusion, no alias liveness extension, workload-zone separation, strict reduction ordering). |
 
 ### Section 7 — Evaluation
 
 | File | Research Question | Key Result (Physical Hardware) |
 |------|-------------------|-------------------------------|
-| `src/benchmarks/throughput_bench.py` | **RQ1**: headline throughput | Dilithium: **110,000 ± 1,200 ops/sec** (TPU v4-8); BN254: **3,660 ops/sec**. A100 deficit: ~1,970× (Dilithium), ~11,300× (BN254). |
-| `src/benchmarks/crossover_bench.py` | **RQ2**: crossover degree d\_cross | No crossover exists: GPU advantage widens quadratically with d. At d=4096 the TPU is functionally obsolete. |
-| `src/isolation.py` (ablation context) | **RQ3**: Workload Segregation overhead | Zero runtime latency (enforced at AOT compilation). HLO validator: ~4.5 ms/module. |
-| `src/co_scheduler.py` | **RQ4**: heterogeneous co-scheduling | Dilithium −8%, BN254 −5.5% degradation from HBM/DMA contention. TensorCore compute isolated. |
-| `src/benchmarks/e2e_pipeline.py` | **RQ5**: end-to-end CDN pipeline | 28.6× matrix-form NTT speedup → 20.3× end-to-end ZK pipeline speedup (d=8192 gates). |
+| `src/benchmarks/throughput_bench.py` | **RQ1**: headline throughput | Dilithium: 110,000 ops/sec; BN254: 3,660 ops/sec. A100 deficit: [5,550x, 6,900x] (BN254 vs cuZK). |
+| `src/benchmarks/crossover_bench.py` | **RQ2**: crossover degree d\_cross | No crossover exists: GPU advantage widens quadratically with d. |
+| `src/co_scheduler.py` | **RQ4**: heterogeneous co-scheduling | Dilithium −8%, BN254 −5.7% degradation from HBM/DMA contention. |
 
 ---
 

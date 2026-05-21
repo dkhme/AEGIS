@@ -50,8 +50,10 @@ def tensorcore_3limb_dot(A_int32, B_int32):
     3 × 3 = 9 cross-products, accumulated natively into 32-bit TensorCore s32 registers.
 
     Across a degree-d polynomial (d = 256 at evaluation), the maximum accumulator sum
-    per output coefficient is 3 × d × (127 × 255) ≈ 2.48 × 10^7, which remains strictly
-    below the s32 saturation limit of 2^31 − 1 (Theorem 5.2 in the paper).
+    per output coefficient must be bounded. While the s32 bounds are not exceeded, 
+    pre-v6e TPUs route int8 staging through the FP32 accumulator, which imposes a 
+    single-pass staging limit of d_max = 171. Thus, at d = 256, a multi-pass 
+    staging window (tile-level VPU re-injection) is mandated (Section 6.2).
     """
     A_limbs = decompose_to_3_limbs_u8(A_int32)
     B_limbs = decompose_to_3_limbs_s8(B_int32)

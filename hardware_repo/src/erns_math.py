@@ -32,6 +32,8 @@ def tensorcore_multilimb_dot(A_int32, B_int32):
     Executes an exact 32-bit matrix multiplication using 16 cross-products 
     of 8-bit limbs. This explicitly targets the TPU TensorCore systolic array using
     the native mixed-signedness instruction (u8 x s8) as defined in Section 6.2.
+    For BN254, pre-v6e generations impose a mantissa-safe limit of d_max = 128,
+    forcing tile-level VPU re-injection at d = 256.
     """
     # A acts as activation (unsigned), B acts as weight (signed)
     A_limbs = decompose_to_limbs_u8(A_int32)

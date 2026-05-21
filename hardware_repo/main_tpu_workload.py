@@ -3,11 +3,12 @@ import jax
 import jax.numpy as jnp
 import argparse
 
-from src.erns_math import tensorcore_multilimb_dot
+from src.erns_math import tensorcore_multilimb_dot as bn254_dot
+from src.dilithium_math import dilithium_multilimb_dot
 from src.weaver_hardware import HardwareBucketedBatchGEMMScheduler
 from src.isolation_hardware import apply_temporal_barrier
 
-def run_tpu_workload(iterations=1000):
+def run_tpu_workload(iterations=1000, workload="bn254"):
     """
     The main execution loop to be run on a physical TPU VM by a DevOps engineer.
     """
@@ -20,7 +21,6 @@ def run_tpu_workload(iterations=1000):
     poly_degree = 16
     
     # Generate mock 32-bit integer polynomial data (e.g. ERNS residues)
-    # Simulating values that fit within 32-bit limits
     key = jax.random.PRNGKey(0)
     polynomials = [jax.random.randint(key, (poly_degree,), 0, 2**30, dtype=jnp.int32) 
                    for _ in range(n_tenants)]
@@ -33,11 +33,14 @@ def run_tpu_workload(iterations=1000):
     # Mock Twiddle Factor Matrix
     W_matrix = jax.random.randint(key, (d_max, d_max), 0, 2**30, dtype=jnp.int32)
     
+    # Select specific multi-limb dot implementation
+    dot_impl = dilithium_multilimb_dot if workload == "dilithium" else bn254_dot
+    
     # JIT Compile the full hardware pipeline
     @jax.jit
     def single_dispatch_step(A, W):
-        # 1. 16-way multi-limb TensorCore cross-product (batched dense 2D matmul)
-        result = tensorcore_multilimb_dot(A, W)
+        # 1. Multi-limb TensorCore cross-product (3-limb or 4-limb)
+        result = dot_impl(A, W)
         # 2. Hardware-enforced temporal flush barrier
         safe_result = apply_temporal_barrier(result)
         return safe_result
@@ -46,7 +49,7 @@ def run_tpu_workload(iterations=1000):
     A_device = jax.device_put(A_stack)
     W_device = jax.device_put(W_matrix)
     
-    print("Compiling XLA graph and warming up TensorCore...")
+    print(f"Compiling XLA graph for {workload.upper()} and warming up TensorCore...")
     # Warmup and block to ensure compilation is complete
     _ = single_dispatch_step(A_device, W_device).block_until_ready()
     
@@ -69,6 +72,7 @@ def run_tpu_workload(iterations=1000):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run Aegis Hardware Deployment")
     parser.add_argument("--iterations", type=int, default=1000, help="Number of dispatches to run")
+    parser.add_argument("--workload", type=str, choices=["bn254", "dilithium"], default="bn254", help="Cryptographic workload to emulate")
     args = parser.parse_args()
     
-    run_tpu_workload(iterations=args.iterations)
+    run_tpu_workload(iterations=args.iterations, workload=args.workload)

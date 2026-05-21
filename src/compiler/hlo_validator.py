@@ -74,13 +74,13 @@ class HLOStructuralValidator:
     def _invariant_4_workload_zone_separation(self, hlo_text: str):
         """
         4. Workload-zone separation: no fused HLO instruction shall reference operands 
-        of mismatched workload classes (e.g., fusing 3-limb and 16-limb nodes).
+        of mismatched workload classes (e.g., fusing 3-limb and 4-limb nodes).
         """
         fusion_blocks = re.split(r'fusion\(', hlo_text)
         for block in fusion_blocks[1:]:
-            has_16limb = "precision_zone=\"16-limb\"" in block
+            has_4limb = "precision_zone=\"4-limb\"" in block
             has_3limb = "precision_zone=\"3-limb\"" in block
-            assert not (has_16limb and has_3limb), \
+            assert not (has_4limb and has_3limb), \
                 "Invariant 4 Failed: Fused instruction references operands of mismatched precision zones."
 
     def _invariant_5_strict_reduction_ordering(self, hlo_text: str):

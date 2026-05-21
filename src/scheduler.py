@@ -7,7 +7,7 @@ class BucketedBatchGEMMScheduler:
     """
     Implements the Degree-Bucketed GEMM Scheduling algorithm (Algorithm 1) from the paper.
     Groups polynomials into length-based buckets and stacks them spatially into dense 2D matrices
-    of size N x d_max to bypass the O(N^3) computational inflation of block-diagonal padding.
+    of size N x d_max to eliminate the spatial padding waste of block-diagonal stacking.
     """
     def __init__(self, hardware_tile_size=128):
         self.hardware_tile_size = hardware_tile_size
@@ -58,6 +58,15 @@ class BucketedBatchGEMMScheduler:
         max_len = max(len(p) for p in polynomials)
         d_max = self._next_compatible_shape(max_len)
         
+        # Enforce mantissa-safe staging limits from Section 6.2 / Property 1
+        d_max_limit = 128 if workload_class == "4-limb" else 171
+        if d_max > d_max_limit:
+            self.logger.warning(
+                f"Bucket d_max={d_max} exceeds single-pass mantissa-safe limit "
+                f"({d_max_limit} for {workload_class}). This mandates multi-pass "
+                f"staging (tile-level VPU re-injection), inducing a severe VPU penalty."
+            )
+            
         self.logger.info(f"Scheduling {N} {workload_class} polynomials into bucket d_max={d_max}.")
         
         # Initialize the stacked operand tensor A_stack of size N x d_max
@@ -66,7 +75,7 @@ class BucketedBatchGEMMScheduler:
         A_stack = jnp.zeros((padded_N, d_max), dtype=jnp.float32)
         
         # Spatial stacking via dynamic_update_slice ensures disjoint addressing (Invariant 1)
-        # and avoids O(N^3) bloat.
+        # and avoids spatial padding waste.
         stacked_rows = []
         for i, p in enumerate(polynomials):
             v_i = self._pad_to_bucket(p, d_max)

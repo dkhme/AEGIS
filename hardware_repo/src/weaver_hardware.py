@@ -7,7 +7,7 @@ class HardwareBucketedBatchGEMMScheduler:
     Hardware-deployable Bucketed Batch-GEMM Scheduler.
     This replaces the naive Block-Diagonal Weaver to correctly implement 
     Algorithm 1 from the paper. It stacks polynomials into a dense 2D matrix 
-    of size padded_N x d_max to bypass O(N^3) computational inflation.
+    of size padded_N x d_max to eliminate spatial padding waste.
     """
     def __init__(self, tile_size=128):
         self.tile_size = tile_size

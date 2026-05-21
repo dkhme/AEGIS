@@ -16,5 +16,5 @@ numpy>=1.24
 scipy>=1.10
 
 # JAX – CPU wheel installed by default; see above for hardware-specific variants
-jax>=0.4.1
-jaxlib>=0.4.1
+jax==0.4.30
+jaxlib==0.4.30
