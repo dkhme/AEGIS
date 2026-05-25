@@ -11,7 +11,13 @@ AEGIS serves as a functional-isolation measurement vehicle designed to empirical
 
 By stacking N tenant polynomials into a dense N × d\_max matrix, AEGIS converts chronically under-utilized sequential dispatches into a single batched matrix multiplication that maximizes spatial occupancy within the systolic array, while enforcing strict compiler-mediated spatial isolation between tenants.
 
-**Key measurement result** (Section 7): AEGIS successfully isolates tenants and geometrically packs the hardware, but proves that the underlying architectural mismatch is fundamental and structural. The mandatory 4-limb decomposition and eager Montgomery reduction forced by strict row-isolated multi-tenancy yield an insurmountable **[5,550×, 6,900×] cost-efficiency deficit** for BN254 against an A100 GPU running cuZK. This conclusively demonstrates that while TPUs offer robust compiler-enforced isolation, they are architecturally uncompetitive for finite-field cryptography.
+**Key measurement result** (Section 7): AEGIS successfully isolates tenants and geometrically packs the hardware, but proves that the underlying architectural mismatch is fundamental and structural. The mandatory 4-limb decomposition and eager Montgomery reduction forced by strict row-isolated multi-tenancy yield an insurmountable **[5,558×, 6,908×] cost-efficiency deficit** for BN254 against an A100 GPU running cuZK. This conclusively demonstrates that while TPUs offer robust compiler-enforced isolation, they are architecturally uncompetitive for finite-field cryptography.
+
+---
+
+## Artifact Scope & Disclaimer
+
+This repository is released as a minimal reproducible artifact (measurement infrastructure) rather than a production-ready cryptographic library. It explicitly isolates the essential scheduling logic, XLA compiler annotations, and mathematical decompositions necessary to reproduce the paper's empirical claims. Commercial cloud orchestration, RPC networking, and production fault-tolerance mechanisms have been deliberately omitted to provide a clean, auditable view of the core hardware-arithmetic interactions.
 
 ---
 
@@ -88,7 +94,7 @@ public_repo/
 
 | File | Research Question | Key Result (Physical Hardware) |
 |------|-------------------|-------------------------------|
-| `src/benchmarks/throughput_bench.py` | **RQ1**: headline throughput | Dilithium: 110,000 ops/sec; BN254: 3,660 ops/sec. A100 deficit: [5,550x, 6,900x] (BN254 vs cuZK). |
+| `src/benchmarks/throughput_bench.py` | **RQ1**: headline throughput | Dilithium: 110,000 ops/sec; BN254: 3,660 ops/sec. A100 deficit: [5,558x, 6,908x] (BN254 vs cuZK). |
 | `src/benchmarks/crossover_bench.py` | **RQ2**: crossover degree d\_cross | No crossover exists: GPU advantage widens quadratically with d. |
 | `src/co_scheduler.py` | **RQ4**: heterogeneous co-scheduling | Dilithium −8%, BN254 −5.7% degradation from HBM/DMA contention. |
 
@@ -114,7 +120,7 @@ pip install -r requirements.txt
 
 ### Running the Artifact Modules
 
-**1. Unit tests — Lemma 5.1 algebraic isolation:**
+**1. Unit tests — Property 5.1 (Accumulator Exactness Bound):**
 ```bash
 python tests/test_aegis.py
 ```
@@ -135,13 +141,13 @@ python src/benchmarks/crossover_bench.py --plot   # save Figure 3 (requires matp
 python src/co_scheduler.py
 ```
 
-**5. RQ5 — End-to-end CDN edge pipeline:**
+**5. RQ4 — End-to-end CDN edge pipeline:**
 ```bash
 python src/benchmarks/e2e_pipeline.py
 python src/benchmarks/e2e_pipeline.py --d 8192 --n-proofs 32
 ```
 
-**6. HLO Structural Validator (Definition 5.1):**
+**6. HLO Structural Validator (Invariant 5.1):**
 ```bash
 python src/compiler/hlo_validator.py
 ```
@@ -165,7 +171,10 @@ execution instructions.
 - Reported estimates carry 95% bootstrap confidence intervals over 10⁴ resamples.
 - Randomisation seeds and trace timestamps are recorded in the scripts.
 - GPU baselines (ICICLE, SPPARK) are derived from their open-source repositories
-  without modification.
+  without modification. Note that `baselines/harness.py` serves as a documentation harness
+  and currently returns simulated values. To obtain live baseline measurements, you must 
+  compile the cuZK and ICICLE C++/CUDA binaries on an A100 GPU machine before running
+  the harness.
 - The public artifact excludes internal GCP orchestration scripts for the physical
   TPU pod slice execution environment.
-tion environment.
+

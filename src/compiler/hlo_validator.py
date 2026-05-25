@@ -3,7 +3,7 @@ import logging
 
 class HLOStructuralValidator:
     """
-    Implements the structural validator defined in Definition 5.1 of the paper
+    Implements the structural validator defined in Invariant 5.1 of the paper
     (Section 6.3 / Implementation: HLO Structural Validation).
 
     Parses a compiled XLA HLO module prior to dispatch and asserts 5 invariants
@@ -28,7 +28,7 @@ class HLOStructuralValidator:
 
     def validate_module(self, hlo_text: str) -> bool:
         """
-        Runs all 5 invariants of Definition 5.1 against the provided HLO text dump.
+        Runs all 5 invariants of Invariant 5.1 against the provided HLO text dump.
         Returns True if all invariants pass; raises AssertionError on the first
         violation (dispatch must be aborted and the subgraph emitted for triage).
         """
@@ -107,3 +107,4 @@ if __name__ == "__main__":
         validator.validate_module(hlo_content)
     except FileNotFoundError:
         print(f"Could not find mock HLO file at {hlo_path}")
+_path}")

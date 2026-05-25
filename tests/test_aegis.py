@@ -10,9 +10,9 @@ import jax.numpy as jnp
 
 def test_scheduler_arithmetic_isolation():
     """
-    Tests Lemma 5.1: Linear-Algebraic Row Isolation.
+    Tests Property 5.1 (Accumulator Exactness Bound): Linear-Algebraic Row Isolation.
     """
-    print("Testing Lemma 5.1: Linear-Algebraic Row Isolation...")
+    print("Testing Property 5.1 (Accumulator Exactness Bound): Linear-Algebraic Row Isolation...")
     scheduler = BucketedBatchGEMMScheduler(hardware_tile_size=2)
     
     # Create two polynomials of degree 4

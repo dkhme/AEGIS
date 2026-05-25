@@ -20,7 +20,7 @@ pip install --upgrade pip --quiet
 pip install -r requirements.txt --quiet
 echo "Environment setup complete."
 
-# 2. Run Unit & Integration Tests (Lemma 5.1 & Structural Invariants)
+# 2. Run Unit & Integration Tests (Property 5.1 & Structural Invariants)
 echo -e "\n[2/5] Validating Structural Isolation (Integration Tests)..."
 python -m unittest tests/integration/test_integration.py
 
@@ -28,8 +28,8 @@ python -m unittest tests/integration/test_integration.py
 echo -e "\n[3/5] Executing Throughput Benchmark (RQ1)..."
 python src/benchmarks/throughput_bench.py
 
-# 4. Run Edge CDN Pipeline (RQ4/RQ5)
-echo -e "\n[4/5] Executing E2E Edge Pipeline (RQ4/RQ5)..."
+# 4. Run Edge CDN Pipeline (RQ4)
+echo -e "\n[4/5] Executing E2E Edge Pipeline (RQ4)..."
 python src/benchmarks/e2e_pipeline.py --d 256 --n-proofs 128
 
 # 5. Check Hardware Baselines Harness
